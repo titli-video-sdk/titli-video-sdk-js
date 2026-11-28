@@ -1,0 +1,13 @@
+Titli Video SDK for the web and Node.js
+Copyright (c) 2026 Titli Video SDK. All rights reserved. See LICENSE.
+
+The browser helper (titli-call.js) works with the open-source LiveKit JavaScript client, which your page loads
+itself (a peer dependency; it is not bundled in this package):
+
+LiveKit JS client SDK (livekit-client)
+  Copyright LiveKit, Inc.
+  Licensed under the Apache License, Version 2.0
+  https://github.com/livekit/client-sdk-js
+  https://www.apache.org/licenses/LICENSE-2.0
+
+The Node.js client (titli-video-sdk/server) has no dependencies.

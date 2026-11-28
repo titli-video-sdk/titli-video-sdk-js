@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Titli live viewer</title>
+<style>
+  :root { --bg:#f5f6fa; --surface:#fff; --ink:#151a2d; --muted:#5b6480; --line:#dde1ec; --accent:#6d4aff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1424; --surface:#161c30; --ink:#eef0f7; --muted:#a3abc4; --line:#26304b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; }
+  form { display:grid; gap:12px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+  input, textarea { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  textarea { min-height: 72px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  button { font:inherit; padding:10px 16px; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; justify-self:start; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  #stage { margin-top:16px; height: min(78vh, 720px); max-width: 420px; border-radius: 16px; overflow: hidden; }
+  details { margin-top:16px; }
+  details > summary { cursor:pointer; color:var(--muted); font-size:14px; margin-bottom:12px; }
+  #log { margin-top:12px; color:var(--muted); font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; max-height: 200px; overflow: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Watch a Titli live</h1>
+  <p class="sub">Quick mode: your App Key and a user id from your app are enough. Gifts work without a server.</p>
+  <form id="q" autocomplete="off">
+    <label>App Key <input id="appKey" placeholder="tak_…" required></label>
+    <label>Your user id <input id="userId" placeholder="user-42" pattern="[A-Za-z0-9_.:@\-]{1,128}" required></label>
+    <label>API base (optional) <input id="apiBase" placeholder="https://api-videosdk.titliapp.com"></label>
+    <label>Stream ref <input id="ref" placeholder="from the list below, or your own"></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="watch" type="submit">Watch</button>
+      <button id="list" type="button">List live streams</button>
+    </div>
+  </form>
+  <details>
+    <summary>Secure mode: a viewer token from your server</summary>
+  <p class="sub">Your server calls <code>POST /v1/live-streams/{ref}/join</code> and returns <code>livekit_url</code> and the viewer <code>token</code>. Paste them here.</p>
+  <form id="f">
+    <label>LiveKit URL <input id="url" placeholder="wss://… (livekit_url)" autocomplete="off" required></label>
+    <label>Viewer token <textarea id="token" placeholder="eyJ…" required></textarea></label>
+    <label>Gift list (optional): the JSON your server relays from <code>GET /v1/gifts</code> <textarea id="gifts" placeholder='{"enabled":true,"version":"…","currency":"INR","gifts":[{"gift_id":"…","name":"Rose","icon_url":"https://…","price":150}]}'></textarea></label>
+    <button id="join" type="submit">Watch</button>
+  </form>
+  </details>
+  <div id="stage"></div>
+  <div id="log" role="log" aria-live="polite"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/titli-video-sdk@0.2.0/titli-call.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const log = (t) => { $('log').textContent = t + '\n' + $('log').textContent; };
+  const onEnd = ({ reason, userCode, userMessage }) => { log('left: ' + reason + (userMessage ? ' — ' + userMessage : '') + (userCode ? ' [' + userCode + ']' : '')); $('join').disabled = false; $('watch').disabled = false; };
+  const showErr = (err) => log(err.userMessage ? err.userMessage + (err.userCode ? ' [' + err.userCode + ']' : '') + ' (' + err.message + ')' : err.message);
+  function initQuick() {
+    TitliVideo.init({ appKey: $('appKey').value.trim(), userId: $('userId').value.trim(), apiBase: $('apiBase').value.trim() || undefined });
+  }
+  // Quick mode: join + connect as a viewer; the gift button sends straight to the API (no onSendGift needed).
+  $('q').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ref = $('ref').value.trim();
+    if (!ref) { log('Enter a stream ref (List live streams shows the live ones).'); return; }
+    $('watch').disabled = true;
+    $('stage').textContent = '';
+    try {
+      initQuick();
+      const session = await TitliVideo.liveStreams.watch(ref, {
+        container: $('stage'),
+        onLiveEvent: (evt) => log(JSON.stringify(evt)),
+        onDisconnected: onEnd,
+      });
+      log('watching ' + session.streamRef);
+    } catch (err) {
+      showErr(err);
+      $('watch').disabled = false;
+    }
+  });
+  $('list').onclick = async () => {
+    if (!$('q').reportValidity()) return;
+    try {
+      initQuick();
+      const r = await TitliVideo.liveStreams.list();
+      const items = r.streams || r.data || [];
+      log(items.length ? items.map((s) => (s.stream_ref || s.ref) + '  ' + ((s.host && s.host.name) || s.title || '')).join('\n') : 'No live streams right now.');
+      if (items[0] && !$('ref').value) $('ref').value = items[0].stream_ref || items[0].ref || '';
+    } catch (err) { showErr(err); }
+  };
+
+  // Secure mode: the URL and viewer token your server got.
+  $('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('join').disabled = true;
+    $('stage').textContent = '';
+    try {
+      const session = await TitliCall.join($('url').value, $('token').value, {
+        mode: 'viewer',
+        container: $('stage'),
+        onLiveEvent: (evt) => log(JSON.stringify(evt)),
+        // Gifts: with a list and a send function the gift button appears. In your app this function calls YOUR
+        // server (which calls POST /v1/live-streams/:stream_ref/gifts with your API key) and throws the error body
+        // it relays. This page has no server, so it only shows the body it would post.
+        giftCatalog: $('gifts').value.trim() || null,
+        onSendGift: async (request) => { log('POST to your server: ' + JSON.stringify(request)); return { status: 'demo' }; },
+        onDisconnected: ({ reason, userCode, userMessage }) => { log('left: ' + reason + (userMessage ? ' — ' + userMessage : '') + (userCode ? ' [' + userCode + ']' : '')); $('join').disabled = false; },
+      });
+      log('watching ' + session.room.name);
+    } catch (err) {
+      log(err.message);
+      $('join').disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

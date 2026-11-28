@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Titli web call</title>
+<style>
+  :root { --bg:#f5f6fa; --surface:#fff; --ink:#151a2d; --muted:#5b6480; --line:#dde1ec; --accent:#6d4aff; --danger:#e5484d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1424; --surface:#161c30; --ink:#eef0f7; --muted:#a3abc4; --line:#26304b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; }
+  form { display:grid; gap:12px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+  input, textarea { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  textarea { min-height: 72px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; }
+  button { font:inherit; padding:10px 16px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { background:var(--danger); border-color:var(--danger); color:#fff; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #stage { display:grid; grid-template-columns: 1fr; gap:12px; margin-top:16px; }
+  @media (min-width: 720px) { #stage { grid-template-columns: 2fr 1fr; } }
+  .tile { position:relative; background:#000; border-radius:12px; overflow:hidden; aspect-ratio: 16/10; }
+  .tile video { width:100%; height:100%; object-fit:cover; }
+  .tile span { position:absolute; left:10px; bottom:8px; color:#fff; font-size:12px; background:rgba(0,0,0,.45); padding:2px 8px; border-radius:999px; }
+  #status { margin-top:12px; color:var(--muted); font-size:14px; }
+  h2 { font-size: 16px; margin: 0; }
+  .grid2 { display:grid; gap:12px; grid-template-columns: 1fr; }
+  @media (min-width: 640px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+  select { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  #callIdBox { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:14px; }
+  #callIdBox[hidden] { display:none; }
+  #callIdBox code { font-size:13px; padding:4px 8px; border-radius:6px; background:var(--bg); border:1px solid var(--line); overflow-wrap:anywhere; }
+  details { margin-top:16px; }
+  details > summary { cursor:pointer; color:var(--muted); font-size:14px; margin-bottom:12px; }
+  code { overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Make a call from the browser</h1>
+  <p class="sub">Quick mode: add your App Key (Console &gt; Projects &gt; Quick mode) and any user id from your app. No backend needed.
+    Add this page's origin to the key's allowed web origins first.</p>
+  <form id="quick" autocomplete="off">
+    <h2>Quick mode</h2>
+    <div class="grid2">
+      <label>App Key <input id="appKey" placeholder="tak_…" required></label>
+      <label>Your user id <input id="userId" placeholder="user-42" pattern="[A-Za-z0-9_.:@\-]{1,128}" required></label>
+      <label>Your name (optional) <input id="userName" placeholder="Asha"></label>
+      <label>API base (optional) <input id="apiBase" placeholder="https://api-videosdk.titliapp.com"></label>
+    </div>
+    <div class="row">
+      <label>Call type <select id="type"><option value="video">Video</option><option value="audio">Audio</option></select></label>
+    </div>
+    <div class="row">
+      <button class="primary" id="start" type="submit">Start call</button>
+    </div>
+    <div id="callIdBox" hidden>Call id: <code id="callId"></code> <button id="copy" type="button">Copy</button> Share it with the other person.</div>
+    <div class="grid2">
+      <label>Call id to join <input id="joinId" placeholder="the id the caller shared"></label>
+      <label>Join as <select id="role"><option value="user">user</option><option value="host">host</option></select></label>
+    </div>
+    <div class="row">
+      <button id="joinQuick" type="button">Join call</button>
+    </div>
+  </form>
+
+  <details>
+    <summary>Secure mode: join with a token from your server</summary>
+    <form id="secure" autocomplete="off">
+      <p class="sub" style="margin:0">Your backend calls <code>POST /v1/calls/{id}/tokens</code> with its API key and gives this page <code>livekit_url</code> and <code>token</code>.</p>
+      <label>LiveKit URL <input id="url" placeholder="wss://… (livekit_url from the API)"></label>
+      <label>Token <textarea id="token" placeholder="eyJ…"></textarea></label>
+      <div class="row"><button class="primary" id="join" type="submit">Join with token</button></div>
+    </form>
+  </details>
+
+  <div class="row" style="margin-top:16px">
+    <button id="mic" type="button" disabled>Mute</button>
+    <button id="cam" type="button" disabled>Camera off</button>
+    <button class="danger" id="leave" type="button" disabled>Leave</button>
+  </div>
+  <div id="status" role="status" aria-live="polite">Not connected.</div>
+  <div id="stage">
+    <div class="tile" id="remote"><span>Waiting for the other person</span></div>
+    <div class="tile" id="local"><span>You</span></div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/titli-video-sdk@0.2.0/titli-call.js"></script>
+<script>
+  const { RoomEvent, Track } = LivekitClient;
+  const $ = (id) => document.getElementById(id);
+  const status = (t) => { $('status').textContent = t; };
+  // Read by automated tests: state ('idle' | 'starting' | 'connected' | 'ended' | 'error'), callId, remoteCount.
+  window.__titli = { state: 'idle', callId: null, remoteCount: 0, error: null };
+  let session = null;
+
+  function setButtons(connected) {
+    for (const id of ['start', 'joinQuick', 'join']) $(id).disabled = connected;
+    for (const id of ['mic', 'cam', 'leave']) $(id).disabled = !connected;
+  }
+  function showError(err) {
+    // TitliVideoError: show userMessage to the user as is; message is for you.
+    console.warn('[demo]', err && (err.errorCode || ''), err && err.message);
+    window.__titli.state = 'error';
+    window.__titli.error = (err && (err.errorCode || err.message)) || String(err);
+    status((err && err.userMessage ? err.userMessage + (err.userCode ? ' (' + err.userCode + ')' : '') : 'Could not join: ' + (err && err.message)));
+    setButtons(false);
+  }
+  function countRemote(room) { window.__titli.remoteCount = room ? room.remoteParticipants.size : 0; }
+
+  // Options shared by Quick and Secure mode (TitliCall.join options).
+  function sessionOptions() {
+    return {
+      container: $('remote'),
+      onConnected: ({ room, session: s }) => {
+        session = s;
+        const r = s.room;
+        window.__titli.state = 'connected';
+        countRemote(r);
+        setButtons(true);
+        status(`Connected to ${room}.`);
+        r.on(RoomEvent.ParticipantConnected, (p) => { countRemote(r); status(`${p.name || p.identity} joined.`); })
+         .on(RoomEvent.ParticipantDisconnected, (p) => { countRemote(r); status(`${p.name || p.identity} left.`); })
+         .on(RoomEvent.LocalTrackPublished, (pub) => {
+           if (pub.track && pub.track.kind === Track.Kind.Video) {
+             $('local').querySelectorAll('video').forEach((m) => m.remove());
+             $('local').prepend(pub.track.attach());
+           }
+         });
+      },
+      onDisconnected: ({ reason, userMessage, userCode }) => {
+        window.__titli.state = 'ended';
+        window.__titli.remoteCount = 0;
+        const texts = { left: 'You left the call.', removed: 'You were removed from the call.', lost: 'The connection was lost.' };
+        status(userMessage || texts[reason] || 'The call has ended.');
+        if (userCode) console.info('call ended:', userCode);
+        document.querySelectorAll('#stage video').forEach((m) => m.remove());
+        setButtons(false);
+        session = null;
+      },
+    };
+  }
+  async function connectWith(run) {
+    window.__titli.state = 'starting';
+    window.__titli.error = null;
+    setButtons(true);
+    $('mic').disabled = $('cam').disabled = $('leave').disabled = true;
+    status('Connecting…');
+    try {
+      const s = await run();
+      session = s;
+      if (!s.tokenInfo.canPublishCamera) $('cam').disabled = true; // audio call
+    } catch (err) {
+      // Connected, but the microphone or camera was refused: the call goes on.
+      if (window.__titli.state === 'connected') status('Connected, but the microphone or camera is blocked. Allow it for this site.');
+      else showError(err);
+    }
+  }
+  function initQuick() {
+    TitliVideo.init({
+      appKey: $('appKey').value.trim(),
+      userId: $('userId').value.trim(),
+      userName: $('userName').value.trim() || undefined,
+      apiBase: $('apiBase').value.trim() || undefined,
+    });
+  }
+
+  function startCall() {
+    return connectWith(async () => {
+      initQuick();
+      return TitliVideo.startCall(Object.assign({ type: $('type').value }, sessionOptions(), {
+        // The call exists: show its id at once, before the media connects.
+        onCreated: (call) => {
+          window.__titli.callId = call.id;
+          $('callId').textContent = call.id;
+          $('callIdBox').hidden = false;
+        },
+      }));
+    });
+  }
+  function joinCall(id) {
+    return connectWith(async () => {
+      initQuick();
+      window.__titli.callId = id;
+      return TitliVideo.joinCall(id, Object.assign({ role: $('role').value }, sessionOptions()));
+    });
+  }
+
+  $('quick').addEventListener('submit', (e) => { e.preventDefault(); startCall(); });
+  $('joinQuick').onclick = () => {
+    if (!$('quick').reportValidity()) return;
+    const id = $('joinId').value.trim();
+    if (!id) { status('Enter the call id the caller shared.'); $('joinId').focus(); return; }
+    joinCall(id);
+  };
+  $('copy').onclick = () => { navigator.clipboard?.writeText($('callId').textContent).then(() => status('Call id copied.'), () => {}); };
+  $('secure').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const url = $('url').value.trim(), token = $('token').value.trim();
+    if (!url || !token) { status('Paste the livekit_url and token your server got.'); return; }
+    connectWith(() => TitliCall.join(url, token, sessionOptions()));
+  });
+  $('mic').onclick = async () => {
+    const lp = session.room.localParticipant;
+    const on = !lp.isMicrophoneEnabled;
+    await lp.setMicrophoneEnabled(on);
+    $('mic').textContent = on ? 'Mute' : 'Unmute';
+  };
+  $('cam').onclick = async () => {
+    const lp = session.room.localParticipant;
+    const on = !lp.isCameraEnabled;
+    await lp.setCameraEnabled(on);
+    if (!on) $('local').querySelectorAll('video').forEach((m) => m.remove());
+    $('cam').textContent = on ? 'Camera off' : 'Camera on';
+  };
+  $('leave').onclick = () => session && session.leave();
+
+  // URL parameters (handy for tests): ?appKey=…&userId=…&apiBase=…&type=audio&callId=…&role=host&auto=1
+  (function fromQuery() {
+    const q = new URLSearchParams(location.search);
+    const set = (k, id) => { if (q.get(k)) $(id || k).value = q.get(k); };
+    set('appKey'); set('userId'); set('userName'); set('apiBase'); set('type'); set('role'); set('callId', 'joinId');
+    if (q.get('auto') === '1') {
+      if (q.get('callId')) joinCall(q.get('callId').trim());
+      else startCall();
+    }
+  })();
+</script>
+</body>
+</html>

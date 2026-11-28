@@ -1,0 +1,69 @@
+{
+  "name": "titli-video-sdk",
+  "version": "0.2.0",
+  "description": "Titli Video SDK for the web and Node.js: join metered audio/video calls and live streams in the browser, and a zero-dependency Node.js client for the Titli REST API (calls, tokens, gifts, webhooks, signed receipts).",
+  "author": "Titli Video SDK <hello@titliapp.com>",
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://videosdk.titliapp.com/sdk/web",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/titli-video-sdk/titli-video-sdk-js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/titli-video-sdk/titli-video-sdk-js/issues"
+  },
+  "keywords": [
+    "video-call",
+    "audio-call",
+    "webrtc",
+    "livekit",
+    "live-streaming",
+    "video-sdk",
+    "titli"
+  ],
+  "main": "./titli-call.js",
+  "browser": "./titli-call.js",
+  "unpkg": "./titli-call.js",
+  "jsdelivr": "./titli-call.js",
+  "types": "./types/browser.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/browser.d.ts",
+      "default": "./titli-call.js"
+    },
+    "./server": {
+      "types": "./types/server.d.ts",
+      "node": "./server/index.mjs",
+      "default": "./server/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "*.js",
+    "server/index.mjs",
+    "types/browser.d.ts",
+    "types/server.d.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "peerDependencies": {
+    "livekit-client": "^2.15.0"
+  },
+  "peerDependenciesMeta": {
+    "livekit-client": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
