@@ -46,7 +46,7 @@ Without a bundler, load both from a CDN:
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/titli-video-sdk@0.2.0/titli-call.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/titli-video-sdk@0.3.0/titli-call.js"></script>
 <!-- global: TitliCall -->
 ```
 
@@ -335,6 +335,65 @@ it.
 Helpers: `TitliCall.parseGiftCatalog(json)`, `TitliCall.formatGiftPrice(price, currency)`,
 `TitliCall.newClientRequestId()`, `TitliCall.giftRequestBody(request)`, `TitliCall.TitliGiftError.from(body)`.
 Tests: `node --test ../browser/test/gifts.test.js`.
+
+## Astro API (Node.js server)
+
+`titli-video-sdk/astro` is a typed, zero-dependency client for the
+[Titli Astro API](https://videosdk.titliapp.com/docs/astro): Vedic birth charts, divisional charts, ashtakavarga,
+Vimshottari dasha, Manglik, yogas and month panchang, on the same account, project keys and prepaid balance as video.
+It is **server to server only**: it signs every call with your project key (key ID and secret, HTTP Basic auth), so it
+never belongs in a browser or an app. The App Key cannot call the Astro API.
+
+Before the first call: Console -> Astro, an account owner accepts the Astro API terms once; Console -> Projects, use a
+key whose product list includes Astro. Prices, limits and the routes switched on today are on the
+[reference](https://videosdk.titliapp.com/docs/astro); only a `200` is charged.
+
+```js
+import { TitliAstro, TitliAstroError } from 'titli-video-sdk/astro';
+
+const astro = new TitliAstro({ keyId: process.env.TITLI_KEY_ID, keySecret: process.env.TITLI_KEY_SECRET, names: 'both' });
+
+// A synthetic birth (no real person): 1 January 2000, 12:00 India time, Mumbai.
+const birth = { date: '2000-01-01', time: '12:00', time_known: 'exact', place: { lat: 19.0728, lon: 72.8826, zone: 'Asia/Kolkata' } };
+
+try {
+  const chart = await astro.chart({ birth });
+  console.log(chart.api.request_id, chart.api.charge, chart.api.currency); // keep request_id: your record for a dispute
+  const d9 = await astro.chartVargas({ birth, vargas: ['D9'] });
+  const dasha = await astro.dashaVimshottari({ birth, as_of: '2027-01-01' });
+  const month = await astro.panchangMonth({ year: 2027, month: 1, place: birth.place }); // listed places only
+} catch (e) {
+  if (!(e instanceof TitliAstroError)) throw e;
+  // Nothing that answers an error is charged.
+  if (e.status === 409) console.log('ask the user to choose a time standard', e.candidates, e.recommended);
+  else console.log(e.status, e.errorCode, e.userMessage, e.requestId);
+}
+```
+
+| Method | Route |
+|---|---|
+| `chart(body)` | `POST /v1/astro/chart` |
+| `chartVargas(body)` | `POST /v1/astro/chart/vargas` |
+| `chartAshtakavarga(body)` | `POST /v1/astro/chart/ashtakavarga` |
+| `chartSensitivity(body)` | `POST /v1/astro/chart/sensitivity` |
+| `dashaVimshottari(body)` | `POST /v1/astro/dasha/vimshottari` |
+| `dashaVimshottariChildren(body)` | `POST /v1/astro/dasha/vimshottari/children` |
+| `doshasManglik(body)` | `POST /v1/astro/doshas/manglik` |
+| `yogas(body)` | `POST /v1/astro/yogas` |
+| `panchangMonth(body)` | `POST /v1/astro/panchang/month` |
+| `call(route, body)` | any route by its path after `/v1/astro/`, for routes switched on later |
+
+Every method takes an optional second argument `{ names, idempotencyKey, timeoutMs, maxRetries, signal }`.
+
+- **Idempotency.** Each call sends an `Idempotency-Key` (a new random one unless you pass your own). Pass your own and
+  reuse it when you retry the same call later: a retry with the same key and body is not charged again.
+- **Retries.** A `429`, `502`, `503` or `504` (all free) is retried up to `maxRetries` times (default 2) with the same
+  key and body, waiting `Retry-After` when the API sends it (capped at 30 s). Nothing else is retried.
+- **Errors.** `TitliAstroError` carries `status`, `code`, `errorCode`, `userCode`, `userMessage` (a sentence you can
+  show your user), `requestId`, `field`, `reason`, `candidates`, `recommended`, `retryAfter` and the whole `error`.
+- **Types.** Request bodies and answers are typed per route (`AstroRequest<'chart'>`, `AstroResponse<'chart'>`),
+  generated from the [OpenAPI file](https://videosdk.titliapp.com/docs/astro-openapi.json) by
+  `npm run gen:astro-types`.
 
 ## Links
 

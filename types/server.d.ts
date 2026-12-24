@@ -90,3 +90,5 @@ export declare function verifyWebhook(rawBody: string | Buffer, signatureHeader:
 export declare function canonical(v: unknown): string;
 /** Verifies a call receipt's Ed25519 signature with the key from GET /v1/receipts/public-key. */
 export declare function verifyReceipt(receipt: unknown, signatureB64: string, publicKeyPem: string): boolean;
+/** The Titli Astro API client, also at 'titli-video-sdk/astro'. */
+export { TitliAstro, TitliAstroError, newIdempotencyKey } from './astro';
