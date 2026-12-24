@@ -1,7 +1,7 @@
 {
   "name": "titli-video-sdk",
-  "version": "0.2.0",
-  "description": "Titli Video SDK for the web and Node.js: join metered audio/video calls and live streams in the browser, and a zero-dependency Node.js client for the Titli REST API (calls, tokens, gifts, webhooks, signed receipts).",
+  "version": "0.3.0",
+  "description": "Titli Video SDK for the web and Node.js: join metered audio/video calls and live streams in the browser, and a zero-dependency Node.js client for the Titli REST API (calls, tokens, gifts, webhooks, signed receipts), plus a typed Node.js client for the Titli Astro API (Vedic astrology and panchang).",
   "author": "Titli Video SDK <hello@titliapp.com>",
   "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://videosdk.titliapp.com/sdk/web",
@@ -19,7 +19,12 @@
     "livekit",
     "live-streaming",
     "video-sdk",
-    "titli"
+    "titli",
+    "astrology",
+    "kundli",
+    "panchang",
+    "vedic-astrology",
+    "astro-api"
   ],
   "main": "./titli-call.js",
   "browser": "./titli-call.js",
@@ -36,13 +41,20 @@
       "node": "./server/index.mjs",
       "default": "./server/index.mjs"
     },
+    "./astro": {
+      "types": "./types/astro.d.ts",
+      "node": "./server/astro.mjs",
+      "default": "./server/astro.mjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "*.js",
     "server/index.mjs",
+    "server/astro.mjs",
     "types/browser.d.ts",
     "types/server.d.ts",
+    "types/astro*.d.ts",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
@@ -53,7 +65,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "gen:astro-types": "node scripts/gen-astro-types.mjs"
   },
   "peerDependencies": {
     "livekit-client": "^2.15.0"

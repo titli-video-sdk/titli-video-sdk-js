@@ -140,3 +140,6 @@ export function canonical(v) {
 export function verifyReceipt(receipt, signatureB64, publicKeyPem) {
   return crypto.verify(null, Buffer.from(canonical(receipt)), crypto.createPublicKey(publicKeyPem), Buffer.from(signatureB64, 'base64'));
 }
+
+// The Titli Astro API client, also at 'titli-video-sdk/astro'.
+export { TitliAstro, TitliAstroError, newIdempotencyKey } from './astro.mjs';
